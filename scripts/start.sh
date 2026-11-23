@@ -125,7 +125,7 @@ else
         exit 0
     fi
 
-    nohup "${BIN_FILE}" -d "${WORKSPACE_DIR}/config" -f "${CONFIG_FILE}" > "${LOG_FILE}" 2>&1 &
+    setsid nohup "${BIN_FILE}" -d "${WORKSPACE_DIR}/config" -f "${CONFIG_FILE}" > "${LOG_FILE}" 2>&1 < /dev/null &
     NEW_PID=$!
     echo "${NEW_PID}" > "${PID_FILE}"
     sleep 1
