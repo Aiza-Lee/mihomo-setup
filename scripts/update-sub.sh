@@ -83,53 +83,13 @@ if ! python3 -c "import yaml" >/dev/null 2>&1; then
     pip3 install pyyaml 2>/dev/null || true
 fi
 
-python3 -c "
-import yaml
+CUSTOM_RULES_FILE="${WORKSPACE_DIR}/config/custom-rules.yaml"
 
-sub_file = '${PROVIDER_FILE}'
-cfg_file = '${CONFIG_FILE}'
-
-with open(sub_file, 'r', encoding='utf-8') as f:
-    sub = yaml.safe_load(f) or {}
-
-with open(cfg_file, 'r', encoding='utf-8') as f:
-    cur = yaml.safe_load(f) or {}
-
-# 同步机场节点、策略组与分流规则
-if 'proxies' in sub and sub['proxies']:
-    cur['proxies'] = sub['proxies']
-if 'proxy-groups' in sub and sub['proxy-groups']:
-    cur['proxy-groups'] = sub['proxy-groups']
-if 'rules' in sub and sub['rules']:
-    cur['rules'] = sub['rules']
-
-# 合并机场专属 DNS 解析策略 (如防污染规则)
-if 'dns' in sub and isinstance(sub['dns'], dict) and 'nameserver-policy' in sub['dns']:
-    if 'dns' not in cur or not isinstance(cur['dns'], dict):
-        cur['dns'] = {}
-    if 'nameserver-policy' not in cur['dns']:
-        cur['dns']['nameserver-policy'] = {}
-    cur['dns']['nameserver-policy'].update(sub['dns']['nameserver-policy'])
-
-# 维护订阅提供商信息
-if 'proxy-providers' not in cur or not isinstance(cur['proxy-providers'], dict):
-    cur['proxy-providers'] = {}
-if 'my-subscription' not in cur['proxy-providers']:
-    cur['proxy-providers']['my-subscription'] = {
-        'type': 'http',
-        'path': './providers/my-subscription.yaml',
-        'interval': 86400,
-        'health-check': {
-            'enable': True,
-            'interval': 300,
-            'url': 'https://www.gstatic.com/generate_204'
-        }
-    }
-cur['proxy-providers']['my-subscription']['url'] = '''${SUB_URL}'''
-
-with open(cfg_file, 'w', encoding='utf-8') as f:
-    yaml.dump(cur, f, allow_unicode=True, sort_keys=False)
-"
+python3 "${SCRIPT_DIR}/merge-config.py" \
+    --sub "${PROVIDER_FILE}" \
+    --config "${CONFIG_FILE}" \
+    --custom "${CUSTOM_RULES_FILE}" \
+    --sub-url "${SUB_URL}"
 
 # 4. 语法校验
 echo "正在校验新配置语法完整性..."
