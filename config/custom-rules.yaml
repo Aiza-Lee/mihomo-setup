@@ -1,0 +1,122 @@
+# ==============================================================================
+# 自定义分流规则（由 update-sub.sh 在更新订阅时自动合并，不会被覆盖）
+# 规则顺序：
+#   1. prepend:             插入在所有规则最前面（高优先级直连：内网、国内镜像、直连包源）
+#   2. 订阅原始规则:        保留机场下发的 ChatGPT/AI、Google、GitHub 等代理规则
+#   3. append_before_match: 插入在订阅规则之后、最终兜底 MATCH 之前（Geosite 国内全集与内网 IP 解析兜底）
+# ==============================================================================
+
+prepend:
+  # --- 1. 内网、本地回环与容器环境内部域名 ---
+  - GEOSITE,private,DIRECT
+  - GEOIP,private,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,osa.moe,DIRECT
+  - DOMAIN-SUFFIX,local,DIRECT
+  - DOMAIN-SUFFIX,lan,DIRECT
+  - DOMAIN-SUFFIX,internal,DIRECT
+  - DOMAIN-SUFFIX,localhost,DIRECT
+  - DOMAIN-SUFFIX,arpa,DIRECT
+
+  # --- 2. 国内开源镜像、模型镜像与云厂商（部分使用海外 CDN/Anycast IP，需前置直连） ---
+  - DOMAIN-SUFFIX,hf-mirror.com,DIRECT
+  - DOMAIN-SUFFIX,modelscope.cn,DIRECT
+  - DOMAIN-SUFFIX,modelscope.aliyuncs.com,DIRECT
+  - DOMAIN-SUFFIX,npmmirror.com,DIRECT
+  - DOMAIN-SUFFIX,gitee.com,DIRECT
+  - DOMAIN-SUFFIX,aliyun.com,DIRECT
+  - DOMAIN-SUFFIX,aliyuncs.com,DIRECT
+  - DOMAIN-SUFFIX,volces.com,DIRECT
+  - DOMAIN-SUFFIX,volcengine.com,DIRECT
+  - DOMAIN-SUFFIX,huaweicloud.com,DIRECT
+  - DOMAIN-SUFFIX,myqcloud.com,DIRECT
+  - DOMAIN-SUFFIX,tencentcloud.com,DIRECT
+  - DOMAIN-SUFFIX,baidubce.com,DIRECT
+  - DOMAIN-SUFFIX,bcebos.com,DIRECT
+  - DOMAIN-SUFFIX,daocloud.io,DIRECT
+  - DOMAIN-SUFFIX,tsinghua.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,ustc.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,sjtu.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,zju.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,pku.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,bfsu.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,nju.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,163.com,DIRECT
+
+  # --- 3. 常用国内研发/协作/AI 平台 ---
+  - DOMAIN-SUFFIX,deepseek.com,DIRECT
+  - DOMAIN-SUFFIX,moonshot.cn,DIRECT
+  - DOMAIN-SUFFIX,bigmodel.cn,DIRECT
+  - DOMAIN-SUFFIX,zhipuai.cn,DIRECT
+  - DOMAIN-SUFFIX,siliconflow.cn,DIRECT
+  - DOMAIN-SUFFIX,feishu.cn,DIRECT
+  - DOMAIN-SUFFIX,larkoffice.com,DIRECT
+  - DOMAIN-SUFFIX,dingtalk.com,DIRECT
+  - DOMAIN-SUFFIX,alipan.com,DIRECT
+  - DOMAIN-SUFFIX,aliyundrive.com,DIRECT
+
+  # --- 4. 实测当前网络可直连的大体积包下载源（避免 uv/pip/conda 下载数 GB 走订阅流量） ---
+  - DOMAIN,pypi.org,DIRECT
+  - DOMAIN-SUFFIX,pythonhosted.org,DIRECT
+  - DOMAIN,download.pytorch.org,DIRECT
+  - DOMAIN,download-r2.pytorch.org,DIRECT
+  - DOMAIN-SUFFIX,anaconda.com,DIRECT
+  - DOMAIN-SUFFIX,anaconda.org,DIRECT
+  - DOMAIN-SUFFIX,astral.sh,DIRECT
+  - DOMAIN,rsproxy.cn,DIRECT
+  - DOMAIN,goproxy.cn,DIRECT
+  - DOMAIN,goproxy.io,DIRECT
+
+append_before_match:
+  # --- 5. Geosite 全量国内分流（放在订阅代理规则之后，既不误伤海外服务，又大幅减少漏入 MATCH） ---
+  - GEOSITE,cn,DIRECT
+  - GEOSITE,tld-cn,DIRECT
+  - GEOSITE,apple-cn,DIRECT
+  - GEOSITE,microsoft@cn,DIRECT
+  - GEOSITE,category-dev@cn,DIRECT
+  - GEOSITE,category-games@cn,DIRECT
+
+  # --- 6. 被屏蔽的海外研发站点（匹配到最终代理组 {MATCH_TARGET}，避免落到下面 IP-CIDR/GEOIP 时触发本地 DNS） ---
+  - DOMAIN-SUFFIX,huggingface.co,{MATCH_TARGET}
+  - DOMAIN-SUFFIX,hf.co,{MATCH_TARGET}
+  - GEOSITE,gfw,{MATCH_TARGET}
+
+  # --- 7. 不带 no-resolve 的私有/内网 IP 兜底（捕获解析为内网 IP 的未知域名） ---
+  - IP-CIDR,127.0.0.0/8,DIRECT
+  - IP-CIDR,10.0.0.0/8,DIRECT
+  - IP-CIDR,172.16.0.0/12,DIRECT
+  - IP-CIDR,192.168.0.0/16,DIRECT
+  - IP-CIDR,100.64.0.0/10,DIRECT
+  - IP-CIDR,169.254.0.0/16,DIRECT
+
+# 针对走 DIRECT 的非 CN 域名，指定本机可达的国内 DNS，避免命中国外 DoH 超时（1.1.1.1/8.8.8.8 在当前容器直连不可达）
+dns_nameserver_policy:
+  "+.osa.moe":
+    - 223.5.5.5
+    - 119.29.29.29
+  "+.hf-mirror.com":
+    - 223.5.5.5
+    - 119.29.29.29
+  "pypi.org":
+    - 223.5.5.5
+    - 119.29.29.29
+  "+.pythonhosted.org":
+    - 223.5.5.5
+    - 119.29.29.29
+  "download.pytorch.org":
+    - 223.5.5.5
+    - 119.29.29.29
+  "download-r2.pytorch.org":
+    - 223.5.5.5
+    - 119.29.29.29
+  "+.anaconda.com":
+    - 223.5.5.5
+    - 119.29.29.29
+  "+.anaconda.org":
+    - 223.5.5.5
+    - 119.29.29.29
+  "+.astral.sh":
+    - 223.5.5.5
+    - 119.29.29.29
+  "goproxy.io":
+    - 223.5.5.5
+    - 119.29.29.29

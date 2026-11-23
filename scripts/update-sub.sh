@@ -101,11 +101,9 @@ fi
 echo "[OK] 语法校验通过！"
 
 # 5. 重启/重载服务
-if systemctl --user is-active --quiet mihomo.service 2>/dev/null; then
-    echo "正在重启服务以生效最新节点与策略组..."
-    systemctl --user restart mihomo.service
-    sleep 1
-    echo "[OK] 服务已重启并应用更新"
+if systemctl --user is-active --quiet mihomo.service 2>/dev/null || pgrep -f "${WORKSPACE_DIR}/bin/mihomo" >/dev/null 2>&1; then
+    echo "正在重启服务以生效最新节点、策略组与自定义规则..."
+    "${SCRIPT_DIR}/restart.sh"
 fi
 
 echo ""
