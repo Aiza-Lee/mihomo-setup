@@ -77,7 +77,8 @@ mihomo-setup/
 │   ├── check.sh                 # 架构/核心/数据库/端口/网络连通性健康诊断
 │   ├── update-sub.sh            # 一键导入/更新机场订阅链接
 │   ├── switch-port.sh           # 快速切换监听端口 (例如 7890 与 7893)
-│   └── mode.sh                  # 切换代理模式 (rule / global / direct)
+│   ├── mode.sh                  # 切换代理模式 (rule / global / direct)
+│   └── wait-controller-ip.sh    # 启动前等待控制台绑定 IP 就绪 (避免开机竞态)
 ├── privileged/                  # 需要 root 权限的高级操作 (备用)
 │   ├── enable-tun-capability.sh # 为二进制赋予 TUN 虚拟网卡能力
 │   ├── setup-root-service.sh    # 安装系统级全局服务
@@ -135,6 +136,33 @@ source ./env.sh off
 - **API 地址**: `http://<您的服务器IP>:9090`
 - **Secret 密钥**: 默认为空，直接点击连接即可进入。
 - 在控制台中可直观测试所有节点延迟、切换自动优选线路或指定代理节点。
+
+---
+
+## 🩺 常见故障排查
+
+### 服务在运行，但控制台 `http://<绑定IP>:9090/ui` 打不开
+
+当 `external-controller` 绑定在特定网卡地址（如 Tailscale 地址）上时，若 `mihomo` 在开机阶段先于对应网络服务（如 `tailscaled`）启动，可能触发绑定失败：
+
+```bash
+journalctl --user -u mihomo.service | grep -i "controller"
+# External controller listen error: listen tcp <IP>:9090: bind: cannot assign requested address
+```
+
+此时代理端口仍正常，只是 API/WebUI 缺失。处理方式：
+
+- 临时恢复：执行 `./scripts/restart.sh`（此时目标地址已就绪）。
+- 永久修复：`systemd/mihomo.service.template` 已内置 `ExecStartPre=.../scripts/wait-controller-ip.sh`，启动前会自动等待该非回环 IP 就绪（默认最多 60s，回环/通配地址会自动跳过）。更新服务单元后重新部署即可：
+
+  ```bash
+  ./scripts/setup-user-service.sh
+  ./scripts/restart.sh
+  ```
+
+### 控制台能开，但所有网站都打不开
+
+多半是 `mode: global` 下 `GLOBAL` 选中的节点已失效，可在控制台切换节点或使用 `./scripts/mode.sh rule` 切换为规则分流模式。
 
 ---
 

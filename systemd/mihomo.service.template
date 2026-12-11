@@ -5,6 +5,8 @@ Wants=network.target
 
 [Service]
 Type=simple
+# 若 external-controller 绑定在非回环地址（如 Tailscale IP）上，等待该地址就绪再启动，避免开机竞态
+ExecStartPre=__WORKSPACE_DIR__/scripts/wait-controller-ip.sh
 ExecStart=__WORKSPACE_DIR__/bin/mihomo -d __WORKSPACE_DIR__/config -f __WORKSPACE_DIR__/config/config.yaml
 Restart=always
 RestartSec=5
