@@ -7,9 +7,11 @@
 # ==============================================================================
 
 prepend:
-  # --- 1. 内网、本地回环与容器环境内部域名 ---
+  # --- 1. 内网、本地回环、Tailscale 与容器环境内部域名 ---
   - GEOSITE,private,DIRECT
   - GEOIP,private,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,ts.net,DIRECT
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
   - DOMAIN-SUFFIX,osa.moe,DIRECT
   - DOMAIN-SUFFIX,local,DIRECT
   - DOMAIN-SUFFIX,lan,DIRECT
@@ -90,6 +92,8 @@ append_before_match:
 
 # 针对走 DIRECT 的非 CN 域名，指定本机可达的国内 DNS，避免命中国外 DoH 超时（1.1.1.1/8.8.8.8 在当前容器直连不可达）
 dns_nameserver_policy:
+  "+.ts.net":
+    - 100.100.100.100
   "+.osa.moe":
     - 223.5.5.5
     - 119.29.29.29
